@@ -38,7 +38,21 @@ public class SecurityConfig {
         http
             .csrf(AbstractHttpConfigurer::disable)
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/auth/**").permitAll()
+            .requestMatchers("/api/auth/**").permitAll()
+            // OpenAPI/Swagger estatico publico
+            .requestMatchers(
+                "/swagger.html",
+                "/openapi/**",
+                "/swagger-ui.html",
+                "/swagger-ui/**",
+                "/v3/api-docs/**"
+            ).permitAll()
+
+            // Actuator (health + readiness)
+            .requestMatchers(
+                "/health/**",
+                "/readiness/**"
+            ).permitAll()
                 .anyRequest().authenticated()
             )
             .exceptionHandling(ex -> ex
