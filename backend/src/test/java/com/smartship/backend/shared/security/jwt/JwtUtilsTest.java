@@ -8,6 +8,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Collections;
 
+import io.jsonwebtoken.ExpiredJwtException;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JwtUtilsTest {
@@ -32,5 +33,25 @@ class JwtUtilsTest {
         assertEquals("admin", username);
 
         assertTrue(jwtUtils.validateToken(token, user));
+    }
+
+    @Test
+    void validateTokenReturnsFalseWhenUsernameDoesNotMatch() {
+        UserDetails tokenOwner = new User("admin", "pass", Collections.emptyList());
+        UserDetails otherUser = new User("repartidor", "pass", Collections.emptyList());
+
+        String token = jwtUtils.generateToken(tokenOwner);
+
+        assertFalse(jwtUtils.validateToken(token, otherUser));
+    }
+
+    @Test
+    void validateTokenReturnsFalseWhenTokenIsExpired() {
+        ReflectionTestUtils.setField(jwtUtils, "expirationTime", -1000L);
+        UserDetails user = new User("admin", "pass", Collections.emptyList());
+
+        String token = jwtUtils.generateToken(user);
+
+        assertThrows(ExpiredJwtException.class, () -> jwtUtils.validateToken(token, user));
     }
 }

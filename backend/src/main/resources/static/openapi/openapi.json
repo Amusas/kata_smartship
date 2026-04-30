@@ -1,0 +1,255 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "SmartShip API - OpenAPI (Generado)",
+    "version": "1.0.0",
+    "description": "Especificación OpenAPI generada automáticamente para el contenedor backend.\n\nTODO (Español):\n- Revisar y completar ejemplos reales de uso (tokens, IDs reales).\n- Verificar que los endpoints documentados coincidan con la versión desplegada del backend.\n- Añadir ejemplos de errores de negocio específicos y códigos HTTP más detallados.\n\nRoles: los requisitos de rol están indicados en la descripción de cada endpoint (ADMINISTRADOR / REPARTIDOR)."
+  },
+  "servers": [
+    { "url": "http://localhost:8080", "description": "Backend (host, puerto mapeado)" },
+    { "url": "http://smartship_backend:8080", "description": "Backend (red Docker interna)" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Autenticación JWT. En Swagger UI use 'Authorize' e introduzca: Bearer <token>"
+      }
+    },
+    "schemas": {
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "username": { "type": "string" },
+          "password": { "type": "string" }
+        },
+        "required": ["username", "password"]
+      },
+
+      "TokenResponse": {
+        "type": "object",
+        "properties": { "token": { "type": "string" } },
+        "required": ["token"]
+      },
+
+      "UserResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "format": "int64" },
+          "username": { "type": "string" },
+          "role": { "$ref": "#/components/schemas/Role" }
+        },
+        "required": ["id", "username", "role"]
+      },
+
+      "Role": {
+        "type": "string",
+        "enum": [ "ADMINISTRADOR", "REPARTIDOR" ]
+      },
+
+      "CreatePackageRequest": {
+        "type": "object",
+        "properties": {
+          "weight": { "type": "number", "format": "double" },
+          "dimensions": { "type": "string" },
+          "recipient": { "type": "string" }
+        },
+        "required": ["weight", "dimensions", "recipient"]
+      },
+
+      "ChangeStateRequest": {
+        "type": "object",
+        "properties": { "status": { "$ref": "#/components/schemas/PackageStatus" } },
+        "required": ["status"]
+      },
+
+      "PackageResponseDto": {
+        "type": "object",
+        "properties": {
+          "trackingId": { "type": "string" },
+          "weight": { "type": "number", "format": "double" },
+          "dimensions": { "type": "string" },
+          "recipient": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/PackageStatus" }
+        },
+        "required": ["trackingId", "weight", "dimensions", "recipient", "status"]
+      },
+
+      "PackageStatus": {
+        "type": "string",
+        "enum": [ "RECIBIDO", "EN_TRANSITO", "ENTREGADO" ]
+      },
+
+      "ErrorResponse": {
+        "type": "object",
+        "properties": { "error": { "type": "string" } },
+        "required": ["error"]
+      },
+
+      "ValidationErrors": {
+        "type": "object",
+        "additionalProperties": { "type": "string" },
+        "description": "Mapa campo -> mensaje para errores de validación (ej: { \"weight\": \"El peso es obligatorio\" })."
+      },
+
+        "HealthStatus": {
+          "type": "object",
+          "properties": {
+            "status": { "type": "string", "description": "UP o DOWN" },
+            "details": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Detalles por subsistema (ej: database)" }
+          },
+          "required": ["status"]
+        },
+
+      "PageOfUsers": {
+        "type": "object",
+        "properties": {
+          "content": { "type": "array", "items": { "$ref": "#/components/schemas/UserResponseDto" } },
+          "page": { "type": "integer" },
+          "size": { "type": "integer" },
+          "totalElements": { "type": "integer" },
+          "totalPages": { "type": "integer" }
+        }
+      },
+
+      "PageOfPackages": {
+        "type": "object",
+        "properties": {
+          "content": { "type": "array", "items": { "$ref": "#/components/schemas/PackageResponseDto" } },
+          "page": { "type": "integer" },
+          "size": { "type": "integer" },
+          "totalElements": { "type": "integer" },
+          "totalPages": { "type": "integer" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/auth/login": {
+      "post": {
+        "summary": "Login - obtiene token JWT",
+        "description": "Autenticación con usuario y contraseña. Devuelve un token JWT si las credenciales son válidas. NO requiere autenticación.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginRequest" },
+              "example": { "username": "admin", "password": "secret" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Autenticación correcta",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TokenResponse" },
+                "examples": { "tokenEjemplo": { "value": { "token": "eyJhbGciOi...ejemplo" } } }
+              }
+            }
+          },
+          "400": { "description": "Error de validación", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ValidationErrors" } } } },
+          "401": { "description": "Contraseña incorrecta", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" }, "example": { "error": "Invalid password" } } } },
+          "404": { "description": "Usuario no encontrado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" }, "example": { "error": "User not found" } } } },
+          "500": { "description": "Error interno", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+
+    "/api/users": {
+      "get": {
+        "summary": "Listar usuarios (paginado)",
+        "description": "Devuelve una página de usuarios. Requiere rol ADMINISTRADOR. (Security: JWT Bearer)",
+        "security": [ { "bearerAuth": [] } ],
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 0 }, "description": "Número de página (0-based)" },
+          { "name": "size", "in": "query", "schema": { "type": "integer", "default": 20 }, "description": "Tamaño de página" },
+          { "name": "sort", "in": "query", "schema": { "type": "string" }, "description": "Orden (ej: username,asc)" }
+        ],
+        "responses": {
+          "200": { "description": "Lista paginada de usuarios", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PageOfUsers" } } } },
+          "401": { "description": "No autenticado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "403": { "description": "No autorizado (rol)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+
+    "/api/users/{id}": {
+      "get": {
+        "summary": "Obtener usuario por id",
+        "description": "Devuelve un único usuario. Requiere rol ADMINISTRADOR. (Security: JWT Bearer)",
+        "security": [ { "bearerAuth": [] } ],
+        "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } } ],
+        "responses": {
+          "200": { "description": "Usuario encontrado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UserResponseDto" } } } },
+          "404": { "description": "Usuario no encontrado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "401": { "description": "No autenticado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "403": { "description": "No autorizado (rol)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+
+    "/api/packages": {
+      "post": {
+        "summary": "Crear paquete",
+        "description": "Crea un paquete nuevo. Requiere rol ADMINISTRADOR. (Security: JWT Bearer)",
+        "security": [ { "bearerAuth": [] } ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreatePackageRequest" } } } },
+        "responses": {
+          "201": { "description": "Paquete creado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PackageResponseDto" } } } },
+          "400": { "description": "Error de validación", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ValidationErrors" } } } },
+          "401": { "description": "No autenticado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "403": { "description": "No autorizado (rol)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      },
+      "get": {
+        "summary": "Listar paquetes",
+        "description": "Lista todos los paquetes. Roles: ADMINISTRADOR, REPARTIDOR. (Security: JWT Bearer)",
+        "security": [ { "bearerAuth": [] } ],
+        "responses": {
+          "200": { "description": "Lista de paquetes", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PageOfPackages" } } } },
+          "401": { "description": "No autenticado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "403": { "description": "No autorizado (rol)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+
+    "/api/packages/{trackingId}/state": {
+      "patch": {
+        "summary": "Cambiar estado de paquete",
+        "description": "Cambia el estado de un paquete dado su trackingId. Requiere rol REPARTIDOR. (Security: JWT Bearer)",
+        "security": [ { "bearerAuth": [] } ],
+        "parameters": [ { "name": "trackingId", "in": "path", "required": true, "schema": { "type": "string" } } ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChangeStateRequest" } } } },
+        "responses": {
+          "200": { "description": "Estado cambiado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PackageResponseDto" } } } },
+          "400": { "description": "Error de validación", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ValidationErrors" } } } },
+          "404": { "description": "Paquete no encontrado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "401": { "description": "No autenticado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "403": { "description": "No autorizado (rol)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health - estado de la aplicación",
+        "description": "Estado básico de la aplicación. NO verifica la base de datos. No requiere autenticación.",
+        "responses": {
+          "200": { "description": "App running", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HealthStatus" }, "example": { "status": "UP", "details": {} } } } }
+        }
+      }
+    },
+    "/health/readiness": {
+      "get": {
+        "summary": "Readiness - comprueba dependencias (BD)",
+        "description": "Comprueba que la base de datos responde. Devuelve 200 si la BD responde, 503 si la BD no está disponible. NO requiere autenticación.",
+        "responses": {
+          "200": { "description": "Listo (database UP)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HealthStatus" }, "example": { "status": "UP", "details": { "database": "UP" } } } } },
+          "503": { "description": "No listo (database DOWN)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HealthStatus" }, "example": { "status": "DOWN", "details": { "database": "DOWN", "error": "Connection refused" } } } } }
+        }
+      }
+    }
+  }
+}

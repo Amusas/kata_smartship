@@ -1,6 +1,6 @@
 export interface LoginRequest {
   username: string;
-  password?: string; // made optional if needed, but the backend requires it for login
+  password: string;
 }
 
 export interface TokenResponse {

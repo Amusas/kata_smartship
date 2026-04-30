@@ -1,6 +1,7 @@
 package com.smartship.backend.packages.application.service;
 
 import com.smartship.backend.packages.application.dto.PackageResponseDto;
+import com.smartship.backend.packages.domain.exception.InvalidPackageStateException;
 import com.smartship.backend.packages.domain.exception.PackageNotFoundException;
 import com.smartship.backend.packages.domain.model.Package;
 import com.smartship.backend.packages.domain.model.PackageStatus;
@@ -74,5 +75,16 @@ class PackageServiceTest {
         assertThrows(PackageNotFoundException.class, () -> 
             packageService.changeState("UNKNOWN", PackageStatus.EN_TRANSITO)
         );
+    }
+
+    @Test
+    void changeState_RejectsRecibidoToEntregadoDirectly() {
+        Package pkg = new Package("TRK-001", 5.0, "1x1", "Bob", PackageStatus.RECIBIDO);
+        when(packageRepository.findByTrackingId("TRK-001")).thenReturn(Optional.of(pkg));
+
+        assertThrows(InvalidPackageStateException.class, () ->
+            packageService.changeState("TRK-001", PackageStatus.ENTREGADO)
+        );
+        verify(packageRepository, never()).save(any(Package.class));
     }
 }

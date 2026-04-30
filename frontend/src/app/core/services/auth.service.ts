@@ -5,21 +5,22 @@ import { LoginRequest, TokenResponse, Role } from '../models/auth.model';
 import { Observable, tap } from 'rxjs';
 import { jwtDecode } from 'jwt-decode';
 
-@Injectable({
-  providedIn: 'root'
-})
+/**
+ * Service responsible for authentication state management using Angular Signals.
+ */
+@Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly URL = `${environment.apiUrl}/auth/login`;
+  private readonly loginUrl = `${environment.apiUrl}/auth/login`;
 
-  // Using Angular Signals to manage the reactive state
-  public currentUserToken = signal<string | null>(this.getToken());
+  /** Reactive signal holding the current JWT token */
+  public readonly currentUserToken = signal<string | null>(this.getToken());
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient) { }
 
   login(credentials: LoginRequest): Observable<TokenResponse> {
-    return this.http.post<TokenResponse>(this.URL, credentials).pipe(
+    return this.http.post<TokenResponse>(this.loginUrl, credentials).pipe(
       tap(response => {
-        this.saveToken(response.token);
+        localStorage.setItem('jwt_token', response.token);
         this.currentUserToken.set(response.token);
       })
     );
@@ -30,26 +31,30 @@ export class AuthService {
     this.currentUserToken.set(null);
   }
 
-  private saveToken(token: string): void {
-    localStorage.setItem('jwt_token', token);
-  }
-
-  public getToken(): string | null {
+  getToken(): string | null {
     return localStorage.getItem('jwt_token');
   }
 
-  public getRole(): Role | null {
+  isAuthenticated(): boolean {
+    return !!this.getToken();
+  }
+
+  getRoles(): string[] {
     const token = this.getToken();
-    if (token=$(echo "$login" | jq -r '.token // .accessToken // .access_token // .data.token' 2>/dev/null || true)) return null;
+    if (!token) return [];
     try {
       const decoded: any = jwtDecode(token);
-      return decoded.role as Role;
+      return decoded.roles ?? [];
     } catch {
-      return null;
+      return [];
     }
   }
 
-  public isAuthenticated(): boolean {
-    return !!this.getToken();
+  hasRole(role: Role): boolean {
+    return this.getRoles().includes(`ROLE_${role}`);
+  }
+
+  isAdmin(): boolean {
+    return this.hasRole(Role.ADMINISTRADOR);
   }
 }

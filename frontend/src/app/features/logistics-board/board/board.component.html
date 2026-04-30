@@ -1,0 +1,174 @@
+<div class="board-wrapper">
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="nav-brand">
+      <span class="nav-icon">📦</span>
+      <span class="nav-title">SmartShip</span>
+    </div>
+    <div class="nav-actions">
+      @if (isAdmin()) {
+        <button class="btn btn-primary" (click)="showCreateForm.set(!showCreateForm())">
+          {{ showCreateForm() ? '✕ Cancelar' : '+ Nuevo Paquete' }}
+        </button>
+      }
+      <button class="btn btn-ghost" (click)="logout()">Cerrar sesión</button>
+    </div>
+  </nav>
+  <!-- TOAST ALERTS -->
+  @if (successMsg()) {
+    <div class="alert alert-success">{{ successMsg() }}</div>
+  }
+  @if (errorMsg()) {
+    <div class="alert alert-error">{{ errorMsg() }}</div>
+  }
+  @if (isAdmin()) {
+    <div class="alert alert-info">
+      Modo Administrador: puedes registrar paquetes, pero solo un Repartidor puede moverlos entre estados.
+    </div>
+  }
+  <!-- CREATE FORM -->
+  @if (showCreateForm() && isAdmin()) {
+    <div class="create-panel">
+      <h3>Registrar Nuevo Envío</h3>
+      <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="create-form">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Peso (kg)</label>
+            <input type="number" formControlName="weight" placeholder="Ej: 1.5" step="0.01" />
+            @if (createForm.get('weight')?.invalid && createForm.get('weight')?.touched) {
+              <span class="field-error">Peso requerido y mayor a 0</span>
+            }
+          </div>
+          <div class="form-group">
+            <label>Dimensiones (LxAxH)</label>
+            <input type="text" formControlName="dimensions" placeholder="Ej: 30x20x10" />
+            @if (createForm.get('dimensions')?.invalid && createForm.get('dimensions')?.touched) {
+              <span class="field-error">Formato: 30x20x10</span>
+            }
+          </div>
+          <div class="form-group">
+            <label>Destinatario</label>
+            <input type="text" formControlName="recipient" placeholder="Nombre completo" />
+            @if (createForm.get('recipient')?.invalid && createForm.get('recipient')?.touched) {
+              <span class="field-error">Destinatario requerido</span>
+            }
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" [disabled]="createForm.invalid || isLoading()">
+            @if (isLoading()) { <span class="spinner"></span> } @else { Registrar Paquete }
+          </button>
+        </div>
+      </form>
+    </div>
+  }
+  <!-- BOARD -->
+  @if (isLoading() && !showCreateForm()) {
+    <div class="loading-state">
+      <div class="spinner-lg"></div>
+      <p>Cargando tablero...</p>
+    </div>
+  } @else {
+    <div class="board">
+      <!-- RECIBIDO -->
+      <div
+        class="board-column"
+        [class.col-recibido]="true"
+        [class.read-only]="!canMovePackages()"
+        [class.drag-over]="isDragOver(PackageStatus.RECIBIDO)"
+        (dragover)="onDragOver($event, PackageStatus.RECIBIDO)"
+        (dragleave)="onDragLeave()"
+        (drop)="onDrop($event, PackageStatus.RECIBIDO)"
+      >
+        <div class="column-header">
+          <span class="col-badge badge-recibido">RECIBIDO</span>
+          <span class="col-count">{{ recibidos().length }}</span>
+        </div>
+        @for (pkg of recibidos(); track pkg.trackingId) {
+          <div
+            class="package-card"
+            [class.package-card-disabled]="!canMovePackages()"
+            [attr.draggable]="canMovePackages()"
+            [attr.title]="!canMovePackages() ? adminReadOnlyMessage : null"
+            (dragstart)="onDragStart($event, pkg)"
+            (dragend)="onDragEnd()"
+            [class.dragging]="draggedPackage()?.trackingId === pkg.trackingId"
+          >
+            <ng-container *ngTemplateOutlet="packageCard; context: { pkg: pkg }"></ng-container>
+          </div>
+        } @empty {
+          <p class="empty-state">Sin paquetes</p>
+        }
+      </div>
+      <!-- EN_TRANSITO -->
+      <div
+        class="board-column"
+        [class.col-transito]="true"
+        [class.read-only]="!canMovePackages()"
+        [class.drag-over]="isDragOver(PackageStatus.EN_TRANSITO)"
+        (dragover)="onDragOver($event, PackageStatus.EN_TRANSITO)"
+        (dragleave)="onDragLeave()"
+        (drop)="onDrop($event, PackageStatus.EN_TRANSITO)"
+      >
+        <div class="column-header">
+          <span class="col-badge badge-transito">EN TRÁNSITO</span>
+          <span class="col-count">{{ enTransito().length }}</span>
+        </div>
+        @for (pkg of enTransito(); track pkg.trackingId) {
+          <div
+            class="package-card"
+            [class.package-card-disabled]="!canMovePackages()"
+            [attr.draggable]="canMovePackages()"
+            [attr.title]="!canMovePackages() ? adminReadOnlyMessage : null"
+            (dragstart)="onDragStart($event, pkg)"
+            (dragend)="onDragEnd()"
+            [class.dragging]="draggedPackage()?.trackingId === pkg.trackingId"
+          >
+            <ng-container *ngTemplateOutlet="packageCard; context: { pkg: pkg }"></ng-container>
+          </div>
+        } @empty {
+          <p class="empty-state">Sin paquetes</p>
+        }
+      </div>
+      <!-- ENTREGADO -->
+      <div
+        class="board-column"
+        [class.col-entregado]="true"
+        [class.read-only]="!canMovePackages()"
+        [class.drag-over]="isDragOver(PackageStatus.ENTREGADO)"
+        (dragover)="onDragOver($event, PackageStatus.ENTREGADO)"
+        (dragleave)="onDragLeave()"
+        (drop)="onDrop($event, PackageStatus.ENTREGADO)"
+      >
+        <div class="column-header">
+          <span class="col-badge badge-entregado">ENTREGADO</span>
+          <span class="col-count">{{ entregados().length }}</span>
+        </div>
+        @for (pkg of entregados(); track pkg.trackingId) {
+          <div
+            class="package-card"
+            [class.package-card-disabled]="!canMovePackages()"
+            [attr.draggable]="canMovePackages()"
+            [attr.title]="!canMovePackages() ? adminReadOnlyMessage : null"
+            (dragstart)="onDragStart($event, pkg)"
+            (dragend)="onDragEnd()"
+            [class.dragging]="draggedPackage()?.trackingId === pkg.trackingId"
+          >
+            <ng-container *ngTemplateOutlet="packageCard; context: { pkg: pkg }"></ng-container>
+          </div>
+        } @empty {
+          <p class="empty-state">Sin paquetes</p>
+        }
+      </div>
+    </div>
+  }
+</div>
+<!-- Package Card Template -->
+<ng-template #packageCard let-pkg="pkg">
+  <div class="pkg-tracking">{{ pkg.trackingId }}</div>
+  <div class="pkg-recipient">👤 {{ pkg.recipient }}</div>
+  <div class="pkg-meta">
+    <span>⚖️ {{ pkg.weight }} kg</span>
+    <span>📐 {{ pkg.dimensions }}</span>
+  </div>
+</ng-template>
