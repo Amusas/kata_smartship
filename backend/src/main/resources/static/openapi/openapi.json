@@ -9,6 +9,12 @@
     { "url": "http://localhost:8080", "description": "Backend (host, puerto mapeado)" },
     { "url": "http://smartship_backend:8080", "description": "Backend (red Docker interna)" }
   ],
+  "tags": [
+    { "name": "Auth", "description": "Autenticacion y emision de JWT." },
+    { "name": "Users", "description": "Gestion y consulta de usuarios." },
+    { "name": "Packages", "description": "Creacion, consulta y cambios de estado de paquetes." },
+    { "name": "Actuator", "description": "Endpoints operativos de salud y readiness." }
+  ],
   "components": {
     "securitySchemes": {
       "bearerAuth": {
@@ -129,6 +135,7 @@
   "paths": {
     "/api/auth/login": {
       "post": {
+        "tags": ["Auth"],
         "summary": "Login - obtiene token JWT",
         "description": "Autenticación con usuario y contraseña. Devuelve un token JWT si las credenciales son válidas. NO requiere autenticación.",
         "requestBody": {
@@ -160,6 +167,7 @@
 
     "/api/users": {
       "get": {
+        "tags": ["Users"],
         "summary": "Listar usuarios (paginado)",
         "description": "Devuelve una página de usuarios. Requiere rol ADMINISTRADOR. (Security: JWT Bearer)",
         "security": [ { "bearerAuth": [] } ],
@@ -178,6 +186,7 @@
 
     "/api/users/{id}": {
       "get": {
+        "tags": ["Users"],
         "summary": "Obtener usuario por id",
         "description": "Devuelve un único usuario. Requiere rol ADMINISTRADOR. (Security: JWT Bearer)",
         "security": [ { "bearerAuth": [] } ],
@@ -193,6 +202,7 @@
 
     "/api/packages": {
       "post": {
+        "tags": ["Packages"],
         "summary": "Crear paquete",
         "description": "Crea un paquete nuevo. Requiere rol ADMINISTRADOR. (Security: JWT Bearer)",
         "security": [ { "bearerAuth": [] } ],
@@ -205,6 +215,7 @@
         }
       },
       "get": {
+        "tags": ["Packages"],
         "summary": "Listar paquetes",
         "description": "Lista todos los paquetes. Roles: ADMINISTRADOR, REPARTIDOR. (Security: JWT Bearer)",
         "security": [ { "bearerAuth": [] } ],
@@ -218,6 +229,7 @@
 
     "/api/packages/{trackingId}/state": {
       "patch": {
+        "tags": ["Packages"],
         "summary": "Cambiar estado de paquete",
         "description": "Cambia el estado de un paquete dado su trackingId. Requiere rol REPARTIDOR. (Security: JWT Bearer)",
         "security": [ { "bearerAuth": [] } ],
@@ -234,6 +246,7 @@
     },
     "/health": {
       "get": {
+        "tags": ["Actuator"],
         "summary": "Health - estado de la aplicación",
         "description": "Estado básico de la aplicación. NO verifica la base de datos. No requiere autenticación.",
         "responses": {
@@ -243,6 +256,7 @@
     },
     "/health/readiness": {
       "get": {
+        "tags": ["Actuator"],
         "summary": "Readiness - comprueba dependencias (BD)",
         "description": "Comprueba que la base de datos responde. Devuelve 200 si la BD responde, 503 si la BD no está disponible. NO requiere autenticación.",
         "responses": {
